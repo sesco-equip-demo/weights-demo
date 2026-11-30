@@ -35,3 +35,8 @@
 .wt-note{max-width:180px;word-break:break-word;font-size:12px}
 
 .wt-tap .wt-row{cursor:pointer}.wt-tap .wt-row:active td{background:#e3f1fb}.wt-tap .wt-nrow td{text-align:right;font-size:12px;color:var(--muted);cursor:pointer;border-bottom:1px solid var(--line)}
+
+.wt-shiftrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}.wt-shiftrow .btn{flex:0 0 auto;padding:8px 14px}
+.wt-prev .wt-page{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;overflow-x:auto;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.wt-prev .wt-page h2{text-align:center;font-size:16px;margin:0 0 4px}.wt-prev .wt-meta{text-align:center;font-size:12px;color:var(--muted);margin-bottom:8px}
+.wt-prev .wt-sign{display:flex;justify-content:space-between;margin-top:30px;font-size:12px}.wt-prev .wt-sign div{border-top:1px solid #999;padding-top:4px;width:40%;text-align:center}
