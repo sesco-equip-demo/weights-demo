@@ -28,3 +28,4 @@
 @media print{.wt-print .wt-table td,.wt-print .wt-table th{padding:3px 4px;font-size:12px}}
 .wt-group{margin-top:16px}.wt-group h3{margin:0 0 6px;font-size:15px;color:var(--navy);display:flex;justify-content:space-between;align-items:baseline}.wt-group h3 small{font-weight:600;color:var(--muted);font-size:12px}
 @media print{.wt-page{page-break-after:always}.wt-page:last-child{page-break-after:auto}}
+@media(max-width:600px){.wt-screen .wt-table th,.wt-screen .wt-table td{padding:7px 2px;font-size:12px}}
