@@ -2,6 +2,7 @@ const KEY='wt_rows_v3',LKEY='wt_rows_v2',HK='wt_head_v2';
 const $=s=>document.querySelector(s);
 const fa=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:3});
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const up=s=>String(s==null?'':s).replace(/[a-z]/g,c=>c.toUpperCase());
 const M=r=>Math.round(Number(r.t)*1000);
 const tsum=l=>l.reduce((a,r)=>a+M(r),0)/1000;
 let rows=[],legacy=null;try{rows=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){}
@@ -18,6 +19,12 @@ let head=defHead();
 try{const s=JSON.parse(localStorage.getItem(HK)||'null');if(s&&s.date)head=s}catch(e){}
 head.vessels=head.vessels||{};head.closed=head.closed||{};head.vlist=head.vlist||{};
 const saveHead=()=>localStorage.setItem(HK,JSON.stringify(head));
+(function normUpper(){let ch=false;
+  rows.forEach(r=>{['plate','vtype','note'].forEach(k=>{const v=up(r[k]);if(v!==r[k]){r[k]=v;ch=true}});
+    if(r.vessel!==undefined){const v=up(r.vessel);if(v!==r.vessel){r.vessel=v;ch=true}}});
+  Object.keys(head.vessels||{}).forEach(k=>{const m=head.vessels[k]||{};Object.keys(m).forEach(c=>{const v=up(m[c]);if(v!==m[c]){m[c]=v;ch=true}})});
+  Object.keys(head.vlist||{}).forEach(c=>{const a=head.vlist[c]||[],b=[...new Set(a.map(up).filter(Boolean))];if(JSON.stringify(a)!==JSON.stringify(b)){head.vlist[c]=b;ch=true}});
+  if(ch){save();saveHead()}})();
 let USER=localStorage.getItem('wt_user')||'';
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 let prev=false,ed=null,tab='add',rv={date:head.date,shift:'all'},printSet=null;
@@ -31,8 +38,9 @@ const gsum=g=>tsum(g.items);
 function vk(date,shift){return date+'|'+shift}
 const isCl=(d,s)=>!!head.closed[vk(d,s)];
 const CLMSG='الوردية دي مقفولة. افتحها من «تقفيل يومية» الأول.';
-function vnames(c){const a=new Set((head.vlist&&head.vlist[c])||[]);rows.forEach(r=>{if((!c||r.customer===c)&&r.vessel)a.add(r.vessel)});return [...a].sort()}
-function addVName(c,n){if(!n)return;head.vlist=head.vlist||{};head.vlist[c]=head.vlist[c]||[];if(!head.vlist[c].includes(n))head.vlist[c].push(n)}
+function vnames(c){const seen=[];rows.slice().sort((a,b)=>b.id-a.id).forEach(r=>{if((!c||r.customer===c)&&r.vessel&&!seen.includes(r.vessel))seen.push(r.vessel)});
+  ((head.vlist&&head.vlist[c])||[]).slice().reverse().forEach(n=>{n=up(n);if(n&&!seen.includes(n))seen.push(n)});return seen}
+function addVName(c,n){n=up(String(n||'').trim());if(!n)return;head.vlist=head.vlist||{};head.vlist[c]=head.vlist[c]||[];if(!head.vlist[c].map(up).includes(n))head.vlist[c].push(n)}
 let VF='all';
 const vopts=date=>{const a=new Set();let em=false,lg=false;rows.filter(r=>r.date===date).forEach(r=>{if(r.vessel===undefined)lg=true;else if(r.vessel==='')em=true;else a.add(r.vessel)});return {names:[...a].sort(),em,lg}};
 const vfilt=l=>VF==='all'?l:l.filter(r=>VF==='__legacy'?r.vessel===undefined:VF==='__empty'?r.vessel==='':r.vessel===VF);
@@ -100,7 +108,7 @@ function render(){
     $('#e_save').onclick=()=>{if(isCl(r.date,r.shift))return toast(CLMSG);const v=i=>$('#'+i).value.trim(),t=parseFloat(String($('#e_t').value).replace(',','.'));
       if(!v('e_plate'))return toast('اكتب رقم العربية');if(!v('e_vtype'))return toast('اكتب نوع السيارة');if(!(t>0))return toast('اكتب الوزن الصافي');if(!v('e_date'))return toast('اختار التاريخ');
       if(isCl(v('e_date'),v('e_shift')))return toast(CLMSG);
-      Object.assign(r,{date:v('e_date'),shift:v('e_shift'),plate:v('e_plate'),vtype:v('e_vtype'),customer:v('e_cust'),goods:v('e_goods'),t:Math.round(t*1000)/1000,note:v('e_note')});{const nv=v('e_vessel');if(nv!==''||r.vessel!==undefined){r.vessel=nv;addVName(r.customer,nv)}}
+      Object.assign(r,{date:v('e_date'),shift:v('e_shift'),plate:up(v('e_plate')),vtype:up(v('e_vtype')),customer:v('e_cust'),goods:v('e_goods'),t:Math.round(t*1000)/1000,note:up(v('e_note'))});{const nv=up(v('e_vessel'));if(nv!==''||r.vessel!==undefined){r.vessel=nv;addVName(r.customer,nv)}}
       ed=null;save();render();toast('اتحفظ التعديل ✓')};
     return}
   let main='',pr='';
@@ -110,7 +118,7 @@ function render(){
     main=`${isCl(head.date,head.shift)?'<div class="card" style="border:2px solid var(--danger)"><b>🔒 الوردية دي مقفولة.</b> افتحها من «تقفيل يومية» لو عايز تضيف عربيات.</div>':''}<div class="card"><h2><span class="n">١</span>بيانات التقرير</h2>
     <div class="grid"><div class="field"><label>تاريخ التقرير</label><input id="date" type="date" value="${head.date}"></div>
     <div class="field"><label>الوردية</label><select id="shift"><option value="day" ${head.shift==='day'?'selected':''}>نهاري (٨ص - ٨م)</option><option value="night" ${head.shift==='night'?'selected':''}>ليلي (٨م - ٨ص)</option></select></div></div>
-    <div class="grid" style="margin-top:10px">${CUST.map(c=>`<div class="field"><label>اسم سفينة ${c}</label><input data-vessel="${c}" list="vn_${c}" value="${esc(v[c]||'')}" autocomplete="off" placeholder="اكتب اسم السفينة"><datalist id="vn_${c}">${vnames(c).map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>`).join('')}</div><p style="color:var(--muted);font-size:12px;margin:8px 0 0">اسم السفينة بيتسجل مع كل عربية وقت تسجيلها. تغييره بيأثر على العربيات الجاية بس، مش على القديمة.</p></div>
+    <div class="grid" style="margin-top:10px">${CUST.map(c=>`<div class="field"><label>اسم سفينة ${c}</label><input data-vessel="${c}" list="vn_${c}" value="${esc(v[c]||'')}" autocomplete="off" placeholder="اكتب اسم السفينة"><datalist id="vn_${c}">${vnames(c).map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>`).join('')}</div><p style="color:var(--muted);font-size:12px;margin:8px 0 0">اسم السفينة بيتسجل مع كل عربية وقت تسجيلها، والخانة بتتفضى بعد الحفظ. اكتب أول حروف الاسم وهتلاقي أسامي السفن اللي استخدمتها قبل كده، أو اكتب اسم جديد. تغيير الاسم مش بيأثر على العربيات القديمة. الحروف الإنجليزي بتتحول كابيتال لوحدها.</p></div>
   <div class="card"><h2><span class="n">٢</span>تسجيل عربية</h2>
     <div class="grid">
       <div class="field"><label>رقم العربية</label><input id="plate" autocomplete="off" placeholder="مثال: ٣٤٥٦ ن"></div>
@@ -156,7 +164,8 @@ function render(){
   document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{ed=Number(b.dataset.edit);window.scrollTo(0,0);render()});
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('تحذف العربية دي؟')){rows=rows.filter(r=>r.id!=b.dataset.del);save();render()}});
   if(tab==='add'){
-    document.querySelectorAll('[data-vessel]').forEach(i=>i.onchange=()=>{const k=vk(head.date,head.shift);head.vessels[k]=head.vessels[k]||{};head.vessels[k][i.dataset.vessel]=i.value.trim();addVName(i.dataset.vessel,i.value.trim());saveHead();render()});
+    document.querySelectorAll('#plate,#vtype,#e_plate,#e_vtype,#e_vessel,[data-vessel]').forEach(i=>i.addEventListener('input',()=>{const p=i.selectionStart,v=up(i.value);if(v!==i.value){i.value=v;try{i.setSelectionRange(p,p)}catch(e){}}}));
+  document.querySelectorAll('[data-vessel]').forEach(i=>i.onchange=()=>{const k=vk(head.date,head.shift);head.vessels[k]=head.vessels[k]||{};head.vessels[k][i.dataset.vessel]=up(i.value.trim());addVName(i.dataset.vessel,i.value.trim());saveHead();render()});
     $('#add').onclick=add;
     $('#kg').onkeydown=e=>{if(e.key==='Enter')add()};$('#note').onkeydown=e=>{if(e.key==='Enter')add()};
     $('#date').onchange=e=>{head.date=e.target.value||defHead().date;saveHead();render()};
@@ -175,6 +184,7 @@ function render(){
     $('#rshift').onchange=e=>{rv.shift=e.target.value;render()};
     if($('#vfilter'))$('#vfilter').onchange=e=>{VF=e.target.value;render()};
     document.querySelectorAll('[data-lapply]').forEach(b=>b.onclick=()=>legacyApply(Number(b.dataset.lapply)));
+  document.querySelectorAll('[data-lapply1]').forEach(b=>b.onclick=()=>legacyEach(Number(b.dataset.lapply1)));
     document.querySelectorAll('[data-d]').forEach(a=>a.onclick=e=>{e.preventDefault();rv.date=a.dataset.d;render()});
         $('#export').onclick=()=>{const b=new Blob([JSON.stringify({v:3,unit:'ton',rows,head})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='awzan-backup-'+iso(new Date())+'.json';document.body.appendChild(a);a.click();a.remove();toast('اتحملت النسخة الاحتياطية')};
     $('#import').onclick=()=>$('#ifile').click();
@@ -259,14 +269,30 @@ function legacyCard(){
   const combos=[];L.forEach(r=>{if(!combos.some(c=>c.s===r.shift&&c.c===r.customer))combos.push({s:r.shift,c:r.customer})});
   const tm=r=>{const d=new Date(r.id);return isNaN(d)?'':d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:true})};
   return `<div class="card" style="border:2px solid #e0a800"><h2><span class="n">⚠</span>عربيات من غير اسم سفينة محفوظ</h2>
-  <p style="margin:0 0 8px;font-size:13px">العربيات دي اتسجلت قبل ما التطبيق يحفظ السفينة لكل عربية، فمش هنخمّن لها سفينة. حدّد السفينة لها هنا (مرتبة بوقت التسجيل).</p>
+  <p style="margin:0 0 8px;font-size:13px">العربيات دي اتسجلت قبل ما التطبيق يحفظ السفينة لكل عربية، فمش هنخمّن لها سفينة. حدّد السفينة لها هنا (مرتبة بوقت التسجيل)، أو من شاشة تعديل العربية في «مراجعة».</p>
   ${combos.map((o,ix)=>{const l=L.filter(r=>r.shift===o.s&&r.customer===o.c).sort((a,b)=>a.id-b.id);
     return `<div style="border-top:1px solid var(--line);padding:10px 0"><b>وردية ${SH[o.s]} · ${esc(o.c)} · ${l.length} عربية</b>
     <div class="grid" style="margin-top:8px"><div class="field"><label>السفينة الأولى (اللي اتسجلت بيها العربيات الأقدم)</label><input data-lv="a${ix}" list="vn_${esc(o.c)}" autocomplete="off" placeholder="اكتب الاسم"></div>
     <div class="field"><label>السفينة التانية (لو اتغيّرت)</label><input data-lv="b${ix}" list="vn_${esc(o.c)}" autocomplete="off" placeholder="سيبها فاضية لو مفيش"></div></div>
     <div class="field" style="margin-top:8px"><label>أول عربية اتسجلت بالسفينة التانية</label><select data-lv="s${ix}"><option value="">مفيش تغيير (كلها السفينة الأولى)</option>${l.map(r=>`<option value="${r.id}">${tm(r)} · ${esc(r.plate)} · ${fa(r.t)} طن</option>`).join('')}</select></div>
-    <div class="wt-actions"><button class="btn gold" data-lapply="${ix}" type="button">تثبيت السفينة للعربيات دي</button></div></div>`}).join('')}
+    <div class="wt-actions"><button class="btn gold" data-lapply="${ix}" type="button">تثبيت السفينة للعربيات دي</button></div>
+    <div style="margin-top:12px;border-top:1px dashed var(--line);padding-top:10px"><b style="font-size:13px">أو حدّد كل عربية لوحدها</b>
+    <div class="wt-tablewrap" style="margin-top:6px"><table class="wt-table"><thead><tr><th>الوقت</th><th>رقم العربية</th><th>ملاحظات</th><th>طن</th><th>اسم السفينة</th></tr></thead><tbody>
+    ${l.map(r=>`<tr><td>${tm(r)}</td><td>${esc(r.plate)}</td><td class="wt-note">${esc(r.note||'')}</td><td>${fa(r.t)}</td><td><input data-lv1="${r.id}" list="vn_${esc(o.c)}" autocomplete="off" placeholder="اكتب الاسم" style="min-width:112px"></td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="wt-actions"><button class="btn gold" data-lapply1="${ix}" type="button">حفظ الأسامي المكتوبة</button></div></div></div>`}).join('')}
   <datalist id="vn_المصريين">${vnames('المصريين').map(n=>`<option value="${esc(n)}">`).join('')}</datalist><datalist id="vn_العز">${vnames('العز').map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>`;
+}
+function legacyEach(ix){
+  const L=rows.filter(r=>r.date===rv.date&&r.vessel===undefined&&(rv.shift==='all'||r.shift===rv.shift));
+  const combos=[];L.forEach(r=>{if(!combos.some(c=>c.s===r.shift&&c.c===r.customer))combos.push({s:r.shift,c:r.customer})});
+  const o=combos[ix];if(!o)return;
+  if(isCl(rv.date,o.s))return toast(CLMSG);
+  const l=L.filter(r=>r.shift===o.s&&r.customer===o.c);
+  const set=l.map(r=>{const el=document.querySelector('[data-lv1="'+r.id+'"]');return {r,n:up(((el&&el.value)||'').trim())}}).filter(x=>x.n);
+  if(!set.length)return toast('اكتب اسم السفينة جنب العربية الأول');
+  if(!confirm('هتتسجل السفينة لـ'+set.length+' عربية: '+set.map(x=>esc(x.r.plate)+' → '+x.n).join('، ')+'. تأكيد؟'))return;
+  set.forEach(x=>{x.r.vessel=x.n;addVName(o.c,x.n)});save();saveHead();render();toast('اتثبتت السفينة ✓');
 }
 function legacyApply(ix){
   const L=rows.filter(r=>r.date===rv.date&&r.vessel===undefined&&(rv.shift==='all'||r.shift===rv.shift));
@@ -274,7 +300,7 @@ function legacyApply(ix){
   const o=combos[ix];if(!o)return;
   if(isCl(rv.date,o.s))return toast(CLMSG);
   const q=k=>document.querySelector('[data-lv="'+k+ix+'"]').value.trim();
-  const a=q('a'),b=q('b'),sp=q('s');
+  const a=up(q('a')),b=up(q('b')),sp=q('s');
   if(!a)return toast('اكتب اسم السفينة الأولى');
   if(sp&&!b)return toast('اكتب اسم السفينة التانية');
   const l=L.filter(r=>r.shift===o.s&&r.customer===o.c).sort((x,y)=>x.id-y.id);
@@ -285,14 +311,15 @@ function legacyApply(ix){
 }
 function add(){
   const v=i=>$('#'+i).value.trim();
-  const plate=v('plate'),vtype=v('vtype'),customer=v('cust'),g=v('goods'),kg=parseFloat(String($('#kg').value).replace(',','.'));
+  const plate=up(v('plate')),vtype=up(v('vtype')),customer=v('cust'),g=v('goods'),kg=parseFloat(String($('#kg').value).replace(',','.'));
   if(!plate)return toast('اكتب رقم العربية');
   if(!vtype)return toast('اكتب نوع السيارة');
   if(!customer)return toast('اختار العميل');
   if(!g)return toast('اختار نوع البضاعة');
   if(!(kg>0))return toast('اكتب الوزن الصافي');
   if(isCl(head.date,head.shift))return toast(CLMSG);
-  rows.push({id:Date.now(),date:head.date,shift:head.shift,plate,vtype,customer,goods:g,t:Math.round(kg*1000)/1000,note:$('#note').value.trim(),vessel:(vessels(head.date,head.shift)[customer]||'').trim()});save();render();
+  rows.push({id:Date.now(),date:head.date,shift:head.shift,plate,vtype,customer,goods:g,t:Math.round(kg*1000)/1000,note:up($('#note').value.trim()),vessel:up((vessels(head.date,head.shift)[customer]||'').trim())});const vk0=vk(head.date,head.shift);const vc=(vessels(head.date,head.shift)[customer]||'').trim();if(vc){head.vessels[vk0]=head.vessels[vk0]||{};head.vessels[vk0][customer]='';saveHead()}
+  save();render();
   $('#plate').focus();toast('اتسجلت العربية ✓ جاهز للي بعدها');
 }
 render();
