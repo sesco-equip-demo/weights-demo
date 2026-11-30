@@ -87,6 +87,7 @@ function render(){
     $('#e_cancel').onclick=()=>{ed=null;render()};
     $('#e_save').onclick=()=>{if(isCl(r.date,r.shift))return toast(CLMSG);const v=i=>$('#'+i).value.trim(),t=parseFloat(String($('#e_t').value).replace(',','.'));
       if(!v('e_plate'))return toast('اكتب رقم العربية');if(!v('e_vtype'))return toast('اكتب نوع السيارة');if(!(t>0))return toast('اكتب الوزن الصافي');if(!v('e_date'))return toast('اختار التاريخ');
+      if(isCl(v('e_date'),v('e_shift')))return toast(CLMSG);
       Object.assign(r,{date:v('e_date'),shift:v('e_shift'),plate:v('e_plate'),vtype:v('e_vtype'),customer:v('e_cust'),goods:v('e_goods'),t:Math.round(t*1000)/1000,note:v('e_note')});
       ed=null;save();render();toast('اتحفظ التعديل ✓')};
     return}
