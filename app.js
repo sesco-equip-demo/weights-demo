@@ -16,11 +16,11 @@ function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'
 function defHead(){const d=new Date(),h=d.getHours();if(h<8)d.setDate(d.getDate()-1);return{date:iso(d),shift:(h>=8&&h<20)?'day':'night'}}
 let head=defHead();
 try{const s=JSON.parse(localStorage.getItem(HK)||'null');if(s&&s.date)head=s}catch(e){}
-head.vessels=head.vessels||{};
+head.vessels=head.vessels||{};head.closed=head.closed||{};
 const saveHead=()=>localStorage.setItem(HK,JSON.stringify(head));
 let USER=localStorage.getItem('wt_user')||'';
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-let ed=null,tab='add',rv={date:head.date,shift:'all'},printSet=null;
+let prev=false,ed=null,tab='add',rv={date:head.date,shift:'all'},printSet=null;
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;setTimeout(()=>t.hidden=true,2200)}
 function fmtDate(d){const [y,m,dd]=d.split('-');return dd+'/'+m+'/'+y}
 function opts(base,k){return [...new Set([...base,...rows.map(r=>r[k]).filter(Boolean)])].map(x=>`<option value="${esc(x)}">`).join('')}
@@ -29,6 +29,8 @@ const cells=(r,i,wn)=>`<td>${i+1}</td><td>${esc(r.plate)}</td><td>${esc(r.vtype)
 const gsum=g=>tsum(g.items);
 // vessel names are stored per report date+shift in head only for the active shift; keep per-key map
 function vk(date,shift){return date+'|'+shift}
+const isCl=(d,s)=>!!head.closed[vk(d,s)];
+const CLMSG='الوردية دي مقفولة. افتحها من «تقفيل يومية» الأول.';
 function vessels(date,shift){return (head.vessels[vk(date,shift)])||{}}
 function build(list){
   const co=list.filter(isCo),rest=list.filter(r=>!isCo(r));
@@ -81,9 +83,9 @@ function render(){
     <div class="grid one" style="margin-top:10px"><div class="field"><label>الوزن الصافي (طن)</label><input id="e_t" type="number" inputmode="decimal" min="0" step="0.001" value="${r.t}"></div>
     <div class="field"><label>ملاحظات</label><textarea id="e_note" rows="3" placeholder="اكتب ملاحظة لو فيه">${esc(r.note||'')}</textarea></div></div>
     <div class="wt-actions"><button class="btn gold" id="e_save" type="button">حفظ التعديل</button><button class="btn ghost" id="e_cancel" type="button">رجوع</button></div><div class="wt-actions"><button class="btn danger" id="e_del" type="button">🗑 حذف العربية دي</button></div></div></div>`;
-    $('#e_del').onclick=()=>{if(confirm('تحذف العربية دي؟')&&confirm('تأكيد أخير: الحذف مفيهوش رجوع.')){rows=rows.filter(x=>x.id!=ed);ed=null;save();render();toast('اتحذفت')}};
+    $('#e_del').onclick=()=>{if(isCl(r.date,r.shift))return toast(CLMSG);if(confirm('تحذف العربية دي؟')&&confirm('تأكيد أخير: الحذف مفيهوش رجوع.')){rows=rows.filter(x=>x.id!=ed);ed=null;save();render();toast('اتحذفت')}};
     $('#e_cancel').onclick=()=>{ed=null;render()};
-    $('#e_save').onclick=()=>{const v=i=>$('#'+i).value.trim(),t=parseFloat(String($('#e_t').value).replace(',','.'));
+    $('#e_save').onclick=()=>{if(isCl(r.date,r.shift))return toast(CLMSG);const v=i=>$('#'+i).value.trim(),t=parseFloat(String($('#e_t').value).replace(',','.'));
       if(!v('e_plate'))return toast('اكتب رقم العربية');if(!v('e_vtype'))return toast('اكتب نوع السيارة');if(!(t>0))return toast('اكتب الوزن الصافي');if(!v('e_date'))return toast('اختار التاريخ');
       Object.assign(r,{date:v('e_date'),shift:v('e_shift'),plate:v('e_plate'),vtype:v('e_vtype'),customer:v('e_cust'),goods:v('e_goods'),t:Math.round(t*1000)/1000,note:v('e_note')});
       ed=null;save();render();toast('اتحفظ التعديل ✓')};
@@ -92,7 +94,7 @@ function render(){
   if(tab==='add'){
     const list=rows.filter(r=>r.date===head.date&&r.shift===head.shift);
     const sum=tsum(list),v=vessels(head.date,head.shift);
-    main=`<div class="card"><h2><span class="n">١</span>بيانات التقرير</h2>
+    main=`${isCl(head.date,head.shift)?'<div class="card" style="border:2px solid var(--danger)"><b>🔒 الوردية دي مقفولة.</b> افتحها من «تقفيل يومية» لو عايز تضيف عربيات.</div>':''}<div class="card"><h2><span class="n">١</span>بيانات التقرير</h2>
     <div class="grid"><div class="field"><label>تاريخ التقرير</label><input id="date" type="date" value="${head.date}"></div>
     <div class="field"><label>الوردية</label><select id="shift"><option value="day" ${head.shift==='day'?'selected':''}>نهاري (٨ص - ٨م)</option><option value="night" ${head.shift==='night'?'selected':''}>ليلي (٨م - ٨ص)</option></select></div></div>
     <div class="grid" style="margin-top:10px">${CUST.map(c=>`<div class="field"><label>اسم سفينة ${c}</label><input data-vessel="${c}" value="${esc(v[c]||'')}" autocomplete="off" placeholder="اكتب اسم السفينة"></div>`).join('')}</div></div>
@@ -112,10 +114,13 @@ function render(){
     const sh=rv.shift==='all'?['day','night']:[rv.shift];
     const sets=sh.map(x=>({x,l:rows.filter(r=>r.date===rv.date&&r.shift===x)})).filter(o=>o.l.length);
     const tot=sets.reduce((a,o)=>a+o.l.length,0),kg=tsum(sets.reduce((a,o)=>a.concat(o.l),[]));
-    main=`<div class="card"><h2><span class="n">✔</span>تقفيل يومية</h2><div class="grid"><div class="field"><label>التاريخ</label><input id="rdate" type="date" value="${rv.date}"></div><div class="field"><label>الوردية</label><select id="rshift"><option value="all" ${rv.shift==='all'?'selected':''}>نهاري + ليلي</option><option value="day" ${rv.shift==='day'?'selected':''}>نهاري</option><option value="night" ${rv.shift==='night'?'selected':''}>ليلي</option></select></div></div>
+    main=`<div class="card"><h2><span class="n">✔</span>${prev?'مراجعة الجداول قبل الطباعة':'تقفيل يومية'}</h2><div class="grid"><div class="field"><label>التاريخ</label><input id="rdate" type="date" value="${rv.date}"></div><div class="field"><label>الوردية</label><select id="rshift"><option value="all" ${rv.shift==='all'?'selected':''}>نهاري + ليلي</option><option value="day" ${rv.shift==='day'?'selected':''}>نهاري</option><option value="night" ${rv.shift==='night'?'selected':''}>ليلي</option></select></div></div>
     <div class="wt-total" style="margin-top:12px"><div class="wt-stat"><b>${tot}</b><span>عدد العربيات</span></div><div class="wt-stat"><b>${fa(kg)} طن</b><span>إجمالي الصافي</span></div></div>
-    <div class="wt-actions"><button class="btn gold" id="closeprint" type="button" ${tot?'':'disabled'}>✔ تقفيل وطباعة كل الجداول</button></div>
-    <p style="color:var(--muted);font-size:12px;margin:8px 0 0">التقفيل بيطبع بس، والبيانات بتفضل محفوظة.</p></div>`;
+    ${prev&&tot?`<div class="wt-actions"><button class="btn gold" id="doprint" type="button">✔ اعتماد وطباعة</button><button class="btn ghost" id="backprev" type="button">رجوع</button></div>
+    <p style="color:var(--muted);font-size:12px;margin:8px 0 0">راجع الجداول تحت، ولو تمام اضغط «اعتماد وطباعة». التقفيل بيتم بعد الطباعة من الزرار المنفصل.</p>`:`<div class="wt-actions"><button class="btn gold" id="showprev" type="button" ${tot?'':'disabled'}>🖨 طباعة الجداول</button></div>
+    <p style="color:var(--muted);font-size:12px;margin:8px 0 0">بتفتحلك الجداول للمراجعة الأول، وبعدها «اعتماد وطباعة».</p>`}</div>
+    ${prev?'':`<div class="card"><h2><span class="n">🔒</span>تقفيل الوردية</h2><p style="margin:0 0 6px;color:var(--muted);font-size:13px">بعد الطباعة اضغط تقفيل الوردية. البيانات بتفضل محفوظة، وبيتمنع التسجيل والتعديل في الوردية المقفولة لحد ما تفتحها تاني.</p>${sets.length?sets.map(o=>`<div class="wt-shiftrow"><span>وردية ${SH[o.x]} · ${o.l.length} عربية · ${isCl(rv.date,o.x)?'<b style="color:var(--danger)">مقفولة 🔒</b>':'<b>مفتوحة</b>'}</span>${isCl(rv.date,o.x)?`<button class="btn ghost" data-reopen="${o.x}" type="button">إعادة فتح</button>`:`<button class="btn gold" data-close="${o.x}" type="button">تقفيل الوردية</button>`}</div>`).join(''):'<div class="wt-empty">مفيش عربيات في التاريخ ده</div>'}</div>`}
+    ${prev&&tot?`<div class="wt-prev">${sets.map(o=>printHtml(o.l,rv.date,SH[o.x],o.x)).join('')}</div>`:''}`;
     pr=sets.map(o=>printHtml(o.l,rv.date,SH[o.x],o.x)).join('');
   }else{
     const all=rows.filter(r=>r.date===rv.date&&(rv.shift==='all'||r.shift===rv.shift));
@@ -133,7 +138,7 @@ function render(){
     <div class="wt-actions"><button class="btn danger" id="clear" type="button" ${all.length?'':'disabled'}>🗑 حذف بيانات التاريخ ده</button></div></div>`;
   }
   $('#view').innerHTML=`<div class="wt-screen">${tabs()}${main}</div><div class="wt-print">${pr}</div>`;
-  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;if(tab!=='add')rv.date=head.date;render()});
+  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;prev=false;if(tab!=='add')rv.date=head.date;render()});
   document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{ed=Number(b.dataset.edit);window.scrollTo(0,0);render()});
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('تحذف العربية دي؟')){rows=rows.filter(r=>r.id!=b.dataset.del);save();render()}});
   if(tab==='add'){
@@ -143,16 +148,20 @@ function render(){
     $('#date').onchange=e=>{head.date=e.target.value||defHead().date;saveHead();render()};
     $('#shift').onchange=e=>{head.shift=e.target.value;saveHead();render()};
   }else if(tab==='close'){
-    $('#rdate').onchange=e=>{rv.date=e.target.value||head.date;render()};
-    $('#rshift').onchange=e=>{rv.shift=e.target.value;render()};
-    $('#closeprint').onclick=()=>{if(confirm('تقفيل اليومية وطباعة الجداول؟ البيانات هتفضل محفوظة.'))window.print()};
+    $('#rdate').onchange=e=>{rv.date=e.target.value||head.date;prev=false;render()};
+    $('#rshift').onchange=e=>{rv.shift=e.target.value;prev=false;render()};
+    if($('#showprev'))$('#showprev').onclick=()=>{prev=true;window.scrollTo(0,0);render()};
+    if($('#backprev'))$('#backprev').onclick=()=>{prev=false;render()};
+    if($('#doprint'))$('#doprint').onclick=()=>window.print();
+    document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{const x=b.dataset.close;if(confirm('تقفل وردية '+SH[x]+' بتاريخ '+fmtDate(rv.date)+'؟ البيانات هتفضل محفوظة بس مش هتقدر تضيف أو تعدل عليها إلا لما تفتحها.')){head.closed[vk(rv.date,x)]=new Date().toISOString();saveHead();render();toast('اتقفلت الوردية 🔒')}});
+    document.querySelectorAll('[data-reopen]').forEach(b=>b.onclick=()=>{const x=b.dataset.reopen;if(confirm('تفتح وردية '+SH[x]+' تاني؟')){delete head.closed[vk(rv.date,x)];saveHead();render();toast('اتفتحت الوردية')}});
   }else{
     $('#rdate').onchange=e=>{rv.date=e.target.value||head.date;render()};
     $('#rshift').onchange=e=>{rv.shift=e.target.value;render()};
     document.querySelectorAll('[data-d]').forEach(a=>a.onclick=e=>{e.preventDefault();rv.date=a.dataset.d;render()});
         $('#export').onclick=()=>{const b=new Blob([JSON.stringify({v:3,unit:'ton',rows,head})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='awzan-backup-'+iso(new Date())+'.json';document.body.appendChild(a);a.click();a.remove();toast('اتحملت النسخة الاحتياطية')};
     $('#import').onclick=()=>$('#ifile').click();
-    $('#ifile').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!Array.isArray(d.rows))throw 0;if(!confirm('استرجاع النسخة هيستبدل البيانات الحالية. متأكد؟'))return;if(d.head&&d.head.vessels){head.vessels=d.head.vessels;saveHead()}if(d.v===3){rows=d.rows;save();render();toast('اتسترجعت')}else{legacy={rows:d.rows,mode:'import'};render()}}catch(x){toast('الملف مش نسخة صالحة')}})};
+    $('#ifile').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!Array.isArray(d.rows))throw 0;if(!confirm('استرجاع النسخة هيستبدل البيانات الحالية. متأكد؟'))return;if(d.head&&d.head.vessels){head.vessels=d.head.vessels;head.closed=d.head.closed||{};saveHead()}if(d.v===3){rows=d.rows;save();render();toast('اتسترجعت')}else{legacy={rows:d.rows,mode:'import'};render()}}catch(x){toast('الملف مش نسخة صالحة')}})};
     $('#clear').onclick=()=>{if(confirm('هتحذف كل عربيات التاريخ ده نهائي. متأكد؟')&&confirm('تأكيد أخير: الحذف مفيهوش رجوع.')){rows=rows.filter(r=>r.date!==rv.date||(rv.shift!=='all'&&r.shift!==rv.shift));save();render()}};
   }
 }
@@ -164,6 +173,7 @@ function add(){
   if(!customer)return toast('اختار العميل');
   if(!g)return toast('اختار نوع البضاعة');
   if(!(kg>0))return toast('اكتب الوزن الصافي');
+  if(isCl(head.date,head.shift))return toast(CLMSG);
   rows.push({id:Date.now(),date:head.date,shift:head.shift,plate,vtype,customer,goods:g,t:Math.round(kg*1000)/1000,note:$('#note').value.trim()});save();render();
   $('#plate').focus();toast('اتسجلت العربية ✓ جاهز للي بعدها');
 }
