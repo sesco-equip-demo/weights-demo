@@ -24,8 +24,8 @@ let ed=null,tab='add',rv={date:head.date,shift:'all'},printSet=null;
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;setTimeout(()=>t.hidden=true,2200)}
 function fmtDate(d){const [y,m,dd]=d.split('-');return dd+'/'+m+'/'+y}
 function opts(base,k){return [...new Set([...base,...rows.map(r=>r[k]).filter(Boolean)])].map(x=>`<option value="${esc(x)}">`).join('')}
-const H='<th>#</th><th>رقم العربية</th><th>نوع السيارة</th><th>العميل</th><th>نوع البضاعة</th><th>الوزن الصافي (طن)</th><th>ملاحظات</th>';
-const cells=(r,i)=>`<td>${i+1}</td><td>${esc(r.plate)}</td><td>${esc(r.vtype)}</td><td>${esc(r.customer)}</td><td>${esc(r.goods)}</td><td>${fa(r.t)}</td><td class="wt-note">${esc(r.note||'')}</td>`;
+const H='<th>#</th><th>رقم العربية</th><th>نوع السيارة</th><th>العميل</th><th>نوع البضاعة</th><th>الوزن الصافي (طن)</th>',HN='<th>ملاحظات</th>';
+const cells=(r,i,wn)=>`<td>${i+1}</td><td>${esc(r.plate)}</td><td>${esc(r.vtype)}</td><td>${esc(r.customer)}</td><td>${esc(r.goods)}</td><td>${fa(r.t)}</td>${wn?`<td class="wt-note">${esc(r.note||'')}</td>`:''}`;
 const gsum=g=>tsum(g.items);
 // vessel names are stored per report date+shift in head only for the active shift; keep per-key map
 function vk(date,shift){return date+'|'+shift}
@@ -43,12 +43,12 @@ function vline(date,shift,g){const v=vessels(date,shift);
   return g.c?(v[g.c]||''):''}
 function groupHtml(g,date,shift,del){
   const vl=vline(date,shift,g);
-  return `<div class="wt-group"><h3>${esc(g.name)}${vl?' · '+esc(vl):''} <small>${g.items.length} عربية · ${fa(gsum(g))} طن</small></h3><div style="overflow-x:auto">${g.items.length?`<table class="wt-table"><thead><tr>${H}${del?'<th></th>':''}</tr></thead><tbody>${g.items.map((r,i)=>`<tr>${cells(r,i)}${del?`<td style="white-space:nowrap"><button class="wt-x" data-edit="${r.id}" type="button">✎</button><button class="wt-x" data-del="${r.id}" type="button">✕</button></td>`:''}</tr>`).join('')}</tbody></table>`:'<div class="wt-empty">فاضي</div>'}</div></div>`;
+  return `<div class="wt-group"><h3>${esc(g.name)}${vl?' · '+esc(vl):''} <small>${g.items.length} عربية · ${fa(gsum(g))} طن</small></h3><div style="overflow-x:auto">${g.items.length?`<table class="wt-table wt-tap"><thead><tr>${H}</tr></thead><tbody>${g.items.map((r,i)=>`<tr class="wt-row" data-edit="${r.id}">${cells(r,i,false)}</tr>${r.note?`<tr class="wt-nrow" data-edit="${r.id}"><td></td><td colspan="5">📝 ${esc(r.note)}</td></tr>`:''}`).join('')}</tbody></table>`:'<div class="wt-empty">فاضي</div>'}</div></div>`;
 }
 function printHtml(list,date,shiftLabel,shiftKey){
   return build(list).filter(g=>g.items.length||!g.company).map(g=>{const vl=vline(date,shiftKey,g);
   return `<section class="wt-page"><h2>كشف أوزان البضاعة · ${esc(g.name)}</h2><div class="wt-meta">سيسكو ترانس · التاريخ: ${fmtDate(date)} · الوردية: ${shiftLabel}${vl?' · السفينة: '+esc(vl):''}</div>
-  <table class="wt-table"><thead><tr>${H}</tr></thead><tbody>${g.items.map((r,i)=>`<tr>${cells(r,i)}</tr>`).join('')}</tbody>
+  <table class="wt-table"><thead><tr>${H}${HN}</tr></thead><tbody>${g.items.map((r,i)=>`<tr>${cells(r,i,true)}</tr>`).join('')}</tbody>
   <tfoot><tr><td colspan="5">الإجمالي (${g.items.length} عربية)</td><td>${fa(gsum(g))} طن</td><td></td></tr></tfoot></table>
   <div class="wt-sign"><div>الموظف: ${esc(USER)}</div><div>المشرف</div></div></section>`}).join('');
 }
@@ -71,7 +71,7 @@ function render(){
   if(ed!==null){
     const r=rows.find(x=>x.id==ed);if(!r){ed=null;return render()}
     const o=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
-    $('#view').innerHTML=`<div class="wt-screen"><div class="card"><h2><span class="n">✎</span>تعديل عربية</h2>
+    $('#view').innerHTML=`<div class="wt-screen"><div class="card"><h2><span class="n">✎</span>تفاصيل العربية · تعديل</h2>
     <div class="grid"><div class="field"><label>تاريخ التقرير</label><input id="e_date" type="date" value="${esc(r.date)}"></div>
     <div class="field"><label>الوردية</label><select id="e_shift"><option value="day" ${r.shift==='day'?'selected':''}>نهاري</option><option value="night" ${r.shift==='night'?'selected':''}>ليلي</option></select></div>
     <div class="field"><label>رقم العربية</label><input id="e_plate" value="${esc(r.plate)}" autocomplete="off"></div>
@@ -80,7 +80,8 @@ function render(){
     <div class="field"><label>نوع البضاعة</label><select id="e_goods">${o(CAT,r.goods)}</select></div></div>
     <div class="grid one" style="margin-top:10px"><div class="field"><label>الوزن الصافي (طن)</label><input id="e_t" type="number" inputmode="decimal" min="0" step="0.001" value="${r.t}"></div>
     <div class="field"><label>ملاحظات</label><input id="e_note" value="${esc(r.note||'')}" autocomplete="off"></div></div>
-    <div class="wt-actions"><button class="btn gold" id="e_save" type="button">حفظ التعديل</button><button class="btn ghost" id="e_cancel" type="button">إلغاء</button></div></div></div>`;
+    <div class="wt-actions"><button class="btn gold" id="e_save" type="button">حفظ التعديل</button><button class="btn ghost" id="e_cancel" type="button">رجوع</button></div><div class="wt-actions"><button class="btn danger" id="e_del" type="button">🗑 حذف العربية دي</button></div></div></div>`;
+    $('#e_del').onclick=()=>{if(confirm('تحذف العربية دي؟')&&confirm('تأكيد أخير: الحذف مفيهوش رجوع.')){rows=rows.filter(x=>x.id!=ed);ed=null;save();render();toast('اتحذفت')}};
     $('#e_cancel').onclick=()=>{ed=null;render()};
     $('#e_save').onclick=()=>{const v=i=>$('#'+i).value.trim(),t=parseFloat(String($('#e_t').value).replace(',','.'));
       if(!v('e_plate'))return toast('اكتب رقم العربية');if(!v('e_vtype'))return toast('اكتب نوع السيارة');if(!(t>0))return toast('اكتب الوزن الصافي');if(!v('e_date'))return toast('اختار التاريخ');
