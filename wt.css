@@ -31,3 +31,4 @@
 @media(max-width:600px){.wt-screen .wt-table th,.wt-screen .wt-table td{padding:7px 2px;font-size:12px}}
 .wt-screen .tabs{margin:0 0 12px;background:transparent;padding:0}
 @media print{.wt-screen{display:none!important}}
+@media print{.wt-table tfoot{display:table-row-group}.wt-sign{page-break-inside:avoid;margin-top:30px}.wt-page{break-inside:auto}}
