@@ -118,7 +118,7 @@ function render(){
     main=`<div class="card"><h2><span class="n">✔</span>${prev?'مراجعة الجداول قبل الطباعة':'تقفيل يومية'}</h2><div class="grid"><div class="field"><label>التاريخ</label><input id="rdate" type="date" value="${rv.date}"></div><div class="field"><label>الوردية</label><select id="rshift"><option value="all" ${rv.shift==='all'?'selected':''}>نهاري + ليلي</option><option value="day" ${rv.shift==='day'?'selected':''}>نهاري</option><option value="night" ${rv.shift==='night'?'selected':''}>ليلي</option></select></div></div>
     <div class="wt-total" style="margin-top:12px"><div class="wt-stat"><b>${tot}</b><span>عدد العربيات</span></div><div class="wt-stat"><b>${fa(kg)} طن</b><span>إجمالي الصافي</span></div></div>
     ${prev&&tot?`<div class="wt-actions"><button class="btn gold" id="doprint" type="button">✔ اعتماد وطباعة</button><button class="btn ghost" id="backprev" type="button">رجوع</button></div>
-    <p style="color:var(--muted);font-size:12px;margin:8px 0 0">راجع الجداول تحت، ولو تمام اضغط «اعتماد وطباعة». التقفيل بيتم بعد الطباعة من الزرار المنفصل.</p>`:`<div class="wt-actions"><button class="btn gold" id="showprev" type="button" ${tot?'':'disabled'}>🖨 طباعة الجداول</button></div>
+    <p style="color:var(--muted);font-size:12px;margin:8px 0 0">راجع الجداول تحت، ولو تمام اضغط «اعتماد وطباعة» وهينزل ملف PDF بالجداول. التقفيل بيتم بعد الطباعة من الزرار المنفصل.</p>`:`<div class="wt-actions"><button class="btn gold" id="showprev" type="button" ${tot?'':'disabled'}>🖨 طباعة الجداول</button></div>
     <p style="color:var(--muted);font-size:12px;margin:8px 0 0">بتفتحلك الجداول للمراجعة الأول، وبعدها «اعتماد وطباعة».</p>`}</div>
     ${prev?'':`<div class="card"><h2><span class="n">🔒</span>تقفيل الوردية</h2><p style="margin:0 0 6px;color:var(--muted);font-size:13px">بعد الطباعة اضغط تقفيل الوردية. البيانات بتفضل محفوظة، وبيتمنع التسجيل والتعديل في الوردية المقفولة لحد ما تفتحها تاني.</p>${sets.length?sets.map(o=>`<div class="wt-shiftrow"><span>وردية ${SH[o.x]} · ${o.l.length} عربية · ${isCl(rv.date,o.x)?'<b style="color:var(--danger)">مقفولة 🔒</b>':'<b>مفتوحة</b>'}</span>${isCl(rv.date,o.x)?`<button class="btn ghost" data-reopen="${o.x}" type="button">إعادة فتح</button>`:`<button class="btn gold" data-close="${o.x}" type="button">تقفيل الوردية</button>`}</div>`).join(''):'<div class="wt-empty">مفيش عربيات في التاريخ ده</div>'}</div>`}
     ${prev&&tot?`<div class="wt-prev">${sets.map(o=>printHtml(o.l,rv.date,SH[o.x],o.x)).join('')}</div>`:''}`;
@@ -153,7 +153,7 @@ function render(){
     $('#rshift').onchange=e=>{rv.shift=e.target.value;prev=false;render()};
     if($('#showprev'))$('#showprev').onclick=()=>{prev=true;window.scrollTo(0,0);render()};
     if($('#backprev'))$('#backprev').onclick=()=>{prev=false;render()};
-    if($('#doprint'))$('#doprint').onclick=()=>window.print();
+    if($('#doprint'))$('#doprint').onclick=exportPdf;
     document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{const x=b.dataset.close;if(confirm('تقفل وردية '+SH[x]+' بتاريخ '+fmtDate(rv.date)+'؟ البيانات هتفضل محفوظة بس مش هتقدر تضيف أو تعدل عليها إلا لما تفتحها.')){head.closed[vk(rv.date,x)]=new Date().toISOString();saveHead();render();toast('اتقفلت الوردية 🔒')}});
     document.querySelectorAll('[data-reopen]').forEach(b=>b.onclick=()=>{const x=b.dataset.reopen;if(confirm('تفتح وردية '+SH[x]+' تاني؟')){delete head.closed[vk(rv.date,x)];saveHead();render();toast('اتفتحت الوردية')}});
   }else{
@@ -165,6 +165,77 @@ function render(){
     $('#ifile').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!Array.isArray(d.rows))throw 0;if(!confirm('استرجاع النسخة هيستبدل البيانات الحالية. متأكد؟'))return;if(d.head&&d.head.vessels){head.vessels=d.head.vessels;head.closed=d.head.closed||{};saveHead()}if(d.v===3){rows=d.rows;save();render();toast('اتسترجعت')}else{legacy={rows:d.rows,mode:'import'};render()}}catch(x){toast('الملف مش نسخة صالحة')}})};
     $('#clear').onclick=()=>{if(confirm('هتحذف كل عربيات التاريخ ده نهائي. متأكد؟')&&confirm('تأكيد أخير: الحذف مفيهوش رجوع.')){rows=rows.filter(r=>r.date!==rv.date||(rv.shift!=='all'&&r.shift!==rv.shift));save();render()}};
   }
+}
+async function pdfBlob(sets,date){
+  try{await document.fonts.load('700 26px Cairo');await document.fonts.load('400 26px Cairo')}catch(e){}
+  const W=2339,H=1654,M=70,F='Cairo, Tahoma, Arial, sans-serif';
+  const fr=[.05,.15,.14,.12,.12,.14,.28],TW=W-2*M;
+  const cw=fr.map(f=>f*TW);
+  const hd=['#','رقم العربية','نوع السيارة','العميل','نوع البضاعة','الوزن الصافي (طن)','ملاحظات'];
+  const pages=[];let cv,c,y;
+  const np=()=>{cv=document.createElement('canvas');cv.width=W;cv.height=H;c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,W,H);c.direction='rtl';c.fillStyle='#000';c.strokeStyle='#000';c.lineWidth=2;c.textBaseline='middle';pages.push(cv);y=M};
+  const xr=i=>{let x=W-M;for(let k=0;k<i;k++)x-=cw[k];return x};
+  const wrap=(t,w)=>{c.font='400 25px '+F;const out=[];String(t||'').split('\n').forEach(p=>{let cur='';p.split(/\s+/).filter(Boolean).forEach(wd=>{const n=cur?cur+' '+wd:wd;if(c.measureText(n).width>w&&cur){out.push(cur);cur=wd}else cur=n});out.push(cur)});return out.length?out:['']};
+  const cell=(i,top,h,txt,o={})=>{const x=xr(i);if(o.fill){c.fillStyle=o.fill;c.fillRect(x-cw[i],top,cw[i],h);c.fillStyle='#000'}c.strokeRect(x-cw[i],top,cw[i],h);c.font=(o.b?'700 ':'400 ')+(o.sz||26)+'px '+F;if(o.right){c.textAlign='right';c.fillText(txt,x-12,top+h/2)}else{c.textAlign='center';c.fillText(txt,x-cw[i]/2,top+h/2)}};
+  const header=()=>{hd.forEach((t,i)=>cell(i,y,56,t,{b:1,fill:'#ddd'}));y+=56};
+  for(const o of sets){const groups=build(o.l).filter(g=>g.items.length);
+    for(const g of groups){
+      np();c.textAlign='center';c.font='700 46px '+F;c.fillText('كشف أوزان البضاعة · '+g.name,W/2,y+30);y+=70;
+      const vl=vline(date,o.x,g);c.font='400 27px '+F;c.fillText('سيسكو ترانس · التاريخ: '+fmtDate(date)+' · الوردية: '+SH[o.x]+(vl?' · السفينة: '+vl:''),W/2,y+16);y+=56;
+      header();
+      g.items.forEach((r,i)=>{
+        const nl=wrap(r.note,cw[6]-24),h=Math.max(1,nl.length)*34+22;
+        if(y+h>H-M){np();header()}
+        const v=[String(i+1),r.plate,r.vtype,r.customer,r.goods,fa(r.t)];
+        v.forEach((t,k)=>cell(k,y,h,t));
+        cell(6,y,h,'');c.font='400 25px '+F;c.textAlign='right';nl.forEach((t,k)=>c.fillText(t,xr(6)-12,y+11+17+k*34));
+        y+=h});
+      if(y+60+190>H-M){np()}
+      const lw=cw[0]+cw[1]+cw[2]+cw[3]+cw[4];
+      c.fillStyle='#eee';c.fillRect(M,y,TW,60);c.fillStyle='#000';
+      c.strokeRect(W-M-lw,y,lw,60);c.strokeRect(xr(5)-cw[5],y,cw[5],60);c.strokeRect(xr(6)-cw[6],y,cw[6],60);
+      c.font='700 28px '+F;c.textAlign='center';c.fillText('الإجمالي ('+g.items.length+' عربية)',W-M-lw/2,y+30);c.fillText(fa(tsum(g.items))+' طن',xr(5)-cw[5]/2,y+30);
+      y+=60+130;c.font='700 30px '+F;c.lineWidth=2;
+      const sx=[W-M-TW*.4,M+TW*.0];
+      [[W-M,'الموظف: '+USER],[M+TW*.4,'المشرف']].forEach(([x,t])=>{c.beginPath();c.moveTo(x,y);c.lineTo(x-TW*.4,y);c.stroke();c.textAlign='center';c.fillText(t,x-TW*.2,y+30)});
+    }}
+  if(!pages.length)throw new Error('empty');
+  const enc=new TextEncoder(),chunks=[],offs=[];let pos=0;
+  const put=d=>{const b=typeof d==='string'?enc.encode(d):d;chunks.push(b);pos+=b.length};
+  const obj=(n,fn)=>{offs[n]=pos;put(n+' 0 obj\n');fn();put('\nendobj\n')};
+  put('%PDF-1.4\n');
+  const N=pages.length;
+  obj(1,()=>put('<</Type/Catalog/Pages 2 0 R>>'));
+  obj(2,()=>put('<</Type/Pages/Count '+N+'/Kids['+pages.map((_,i)=>(3+3*i)+' 0 R').join(' ')+']>>'));
+  pages.forEach((p,i)=>{
+    const b=atob(p.toDataURL('image/jpeg',0.92).split(',')[1]),u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);
+    const pid=3+3*i,cid=4+3*i,iid=5+3*i,cs='q 841.89 0 0 595.28 0 0 cm /Im0 Do Q';
+    obj(pid,()=>put('<</Type/Page/Parent 2 0 R/MediaBox[0 0 841.89 595.28]/Resources<</XObject<</Im0 '+iid+' 0 R>>>>/Contents '+cid+' 0 R>>'));
+    obj(cid,()=>put('<</Length '+cs.length+'>>\nstream\n'+cs+'\nendstream'));
+    obj(iid,()=>{put('<</Type/XObject/Subtype/Image/Width '+W+'/Height '+H+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+u.length+'>>\nstream\n');put(u);put('\nendstream')});
+  });
+  const xo=pos,tot=3+3*N;
+  put('xref\n0 '+tot+'\n0000000000 65535 f \n');
+  for(let n=1;n<tot;n++)put(String(offs[n]).padStart(10,'0')+' 00000 n \n');
+  put('trailer\n<</Size '+tot+'/Root 1 0 R>>\nstartxref\n'+xo+'\n%%EOF');
+  return new Blob(chunks,{type:'application/pdf'});
+}
+async function exportPdf(){
+  const btn=$('#doprint');if(btn){btn.disabled=true;btn.textContent='بجهز ملف الـ PDF...'}
+  const sh=rv.shift==='all'?['day','night']:[rv.shift];
+  const sets=sh.map(x=>({x,l:rows.filter(r=>r.date===rv.date&&r.shift===x)})).filter(o=>o.l.length);
+  try{
+    const blob=await pdfBlob(sets,rv.date),name='awzan-'+rv.date+'-'+rv.shift+'.pdf',url=URL.createObjectURL(blob);
+    window.__lastPdf=blob;
+    const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+    if(btn){btn.disabled=false;btn.textContent='✔ اعتماد وطباعة'}
+    const box=document.createElement('div');box.className='wt-actions';
+    box.innerHTML='<a class="btn ghost" id="pdfopen" href="'+url+'" download="'+name+'" target="_blank">⬇ ملف الـ PDF جاهز (اضغط لتحميله تاني)</a>';
+    const old=$('#pdfbox');if(old)old.remove();box.id='pdfbox';
+    const hostEl=$('#doprint').parentNode;hostEl.parentNode.insertBefore(box,hostEl.nextSibling);
+    if(navigator.canShare&&navigator.canShare({files:[new File([blob],name,{type:'application/pdf'})]})){const sb=document.createElement('button');sb.className='btn ghost';sb.type='button';sb.textContent='↗ مشاركة / فتح في واتساب';sb.onclick=()=>navigator.share({files:[new File([blob],name,{type:'application/pdf'})],title:name}).catch(()=>{});box.appendChild(sb)}
+    toast('الـ PDF اتحمّل ✓');
+  }catch(e){if(btn){btn.disabled=false;btn.textContent='✔ اعتماد وطباعة'}toast('حصلت مشكلة في عمل الـ PDF')}
 }
 function add(){
   const v=i=>$('#'+i).value.trim();
