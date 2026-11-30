@@ -79,7 +79,7 @@ function render(){
     <div class="field"><label>العميل</label><select id="e_cust">${o(CUST,r.customer)}</select></div>
     <div class="field"><label>نوع البضاعة</label><select id="e_goods">${o(CAT,r.goods)}</select></div></div>
     <div class="grid one" style="margin-top:10px"><div class="field"><label>الوزن الصافي (طن)</label><input id="e_t" type="number" inputmode="decimal" min="0" step="0.001" value="${r.t}"></div>
-    <div class="field"><label>ملاحظات</label><input id="e_note" value="${esc(r.note||'')}" autocomplete="off"></div></div>
+    <div class="field"><label>ملاحظات</label><textarea id="e_note" rows="3" placeholder="اكتب ملاحظة لو فيه">${esc(r.note||'')}</textarea></div></div>
     <div class="wt-actions"><button class="btn gold" id="e_save" type="button">حفظ التعديل</button><button class="btn ghost" id="e_cancel" type="button">رجوع</button></div><div class="wt-actions"><button class="btn danger" id="e_del" type="button">🗑 حذف العربية دي</button></div></div></div>`;
     $('#e_del').onclick=()=>{if(confirm('تحذف العربية دي؟')&&confirm('تأكيد أخير: الحذف مفيهوش رجوع.')){rows=rows.filter(x=>x.id!=ed);ed=null;save();render();toast('اتحذفت')}};
     $('#e_cancel').onclick=()=>{ed=null;render()};
