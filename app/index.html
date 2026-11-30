@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d2b45">
+<title>متابعة الأوزان</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="/weights-demo/icon-192.png">
+<link rel="apple-touch-icon" href="/weights-demo/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="متابعة الأوزان">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="wt.css">
+</head>
+<body>
+<header class="appbar">
+  <div class="brand">
+    <div class="mark"><img id="lg" alt="" style="width:26px;height:26px;object-fit:contain;border-radius:6px"></div>
+    <div class="titles"><h1>متابعة الأوزان</h1><span class="sub">سيسكو ترانس · إدارة التشغيل</span></div>
+  </div>
+</header>
+<main id="view"></main>
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+<script>fetch("logo.b64").then(r=>r.text()).then(t=>{document.getElementById("lg").src="data:image/png;base64,"+t.trim()}).catch(()=>{});if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+</body>
+</html>
