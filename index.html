@@ -7,18 +7,20 @@
 <title>سجل الأوزان</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
 <link rel="icon" href="data:,">
+<link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="wt.css">
 </head>
 <body>
 <header class="appbar">
   <div class="brand">
-    <div class="mark"><img src="logo.png" alt="" style="width:26px;height:26px;object-fit:contain;border-radius:6px"></div>
+    <div class="mark"><img id="lg" alt="" style="width:26px;height:26px;object-fit:contain;border-radius:6px"></div>
     <div class="titles"><h1>سجل الأوزان</h1><span class="sub">سيسكو ترانس · إدارة التشغيل</span></div>
   </div>
 </header>
 <main id="view"></main>
 <div id="toast" class="toast" hidden></div>
 <script src="app.js"></script>
+<script>fetch("logo.b64").then(r=>r.text()).then(t=>{document.getElementById("lg").src="data:image/png;base64,"+t.trim()}).catch(()=>{});if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>
