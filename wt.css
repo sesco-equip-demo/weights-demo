@@ -32,3 +32,4 @@
 .wt-screen .tabs{margin:0 0 12px;background:transparent;padding:0}
 @media print{.wt-screen{display:none!important}}
 @media print{.wt-table tfoot{display:table-row-group}.wt-sign{page-break-inside:avoid;margin-top:30px}.wt-page{break-inside:auto}}
+.wt-note{max-width:180px;word-break:break-word;font-size:12px}
