@@ -27,5 +27,29 @@
 <div id="toast" class="toast" hidden></div>
 <script src="app.js"></script>
 <script>fetch("logo.b64").then(r=>r.text()).then(t=>{document.getElementById("lg").src="data:image/png;base64,"+t.trim()}).catch(()=>{});if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<script>
+/* vtype patch: نوع السيارة يصبح اختياريًا + اختيارات سريعة */
+(function(){
+  var T=['أهالي','قطاع النقل','بدون'];
+  function ensureOpts(e){if(!e||e.tagName!=='SELECT')return;for(var k=0;k<T.length;k++){var v=T[k],found=false;for(var j=0;j<e.options.length;j++){if(e.options[j].value===v)found=true}if(!found){var o=document.createElement('option');o.value=v;o.textContent=v;e.appendChild(o)}}}
+  function picks(e){if(!e||e.getAttribute('data-tp'))return;e.setAttribute('data-tp','1');
+    var w=document.createElement('div');w.setAttribute('data-tpwrap','1');w.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px';
+    for(var k=0;k<T.length;k++){(function(v){var b=document.createElement('button');b.type='button';b.textContent=v;
+      b.style.cssText='padding:6px 12px;border:1px solid #cbd5e1;background:#f1f5f9;color:#0d2b45;border-radius:10px;font:inherit;font-size:13px;cursor:pointer';
+      b.onclick=function(){e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))};
+      w.appendChild(b)})(T[k])}
+    e.parentNode.insertBefore(w,e.nextSibling)}
+  function fix(){var e=document.querySelector('#vtype');if(!e)return;ensureOpts(e);picks(e);var x=document.querySelector('#e_vtype');ensureOpts(x)}
+  setInterval(fix,600);document.addEventListener('DOMContentLoaded',fix);fix();
+  document.addEventListener('click',function(e){
+    var t=e.target;if(!t||!t.closest||!t.closest('button'))return;
+    ['#vtype','#e_vtype'].forEach(function(s){var x=document.querySelector(s);if(x&&!x.value){x.value='بدون'}});
+  },true);
+  document.addEventListener('keydown',function(e){
+    if(e.key!=='Enter')return;
+    ['#vtype','#e_vtype'].forEach(function(s){var x=document.querySelector(s);if(x&&!x.value){x.value='بدون'}});
+  },true);
+})();
+</script>
 </body>
 </html>
