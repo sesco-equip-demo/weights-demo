@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d2b45">
+<title>استيراد أوزان ٣٠/١١ — متابعة الأوزان</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Cairo,system-ui,sans-serif;background:#eef2f7;color:#0d2b45;padding:14px 12px 40px}
+.wrap{max-width:760px;margin:0 auto}
+h1{font-size:19px;margin:6px 0 2px}
+.sub{font-size:13px;color:#5b6b7c;margin-bottom:14px}
+.card{background:#fff;border-radius:16px;padding:14px;box-shadow:0 2px 10px rgba(13,43,69,.08);margin-bottom:14px}
+.big{font-size:15px;font-weight:700;margin-bottom:8px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:6px 4px;border-bottom:1px solid #e6edf5;text-align:right;white-space:nowrap}
+th{background:#f6f9fc;font-weight:700;color:#38506b}
+.scroll{overflow-x:auto}
+.tot{font-size:13px;color:#38506b;margin-top:10px}
+button{width:100%;padding:14px;border:0;border-radius:14px;background:#0ea5e9;color:#fff;font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+button:disabled{background:#9fb3c8}
+a.btn{display:block;text-align:center;padding:13px;border-radius:14px;background:#0d2b45;color:#fff;text-decoration:none;font-weight:700;margin-top:10px}
+.msg{padding:12px;border-radius:12px;font-size:13.5px;line-height:1.7;margin-top:10px}
+.ok{background:#e7f7ee;color:#14663c}
+.err{background:#fdeaea;color:#8c1d1d}
+.small{font-size:12px;color:#5b6b7c;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>استيراد أوزان ٣٠/١١/٢٠٢٦ — الوردية الليلية</h1>
+  <div class="sub">١١ عربية · راجع القائمة الأول، وبعدين اضغط الزر مرة واحدة.</div>
+
+  <div class="card">
+    <div class="big">العربيات اللي هتتسجل</div>
+    <div class="scroll"><table id="tbl"><thead><tr>
+      <th>#</th><th>رقم العربية</th><th>الوزن الصافي (طن)</th><th>العميل</th><th>البضاعة</th><th>السفينة</th><th>نوع السيارة</th><th>ملاحظات</th>
+    </tr></thead><tbody></tbody></table></div>
+    <div class="tot" id="tot"></div>
+  </div>
+
+  <div class="card">
+    <div class="small" id="state">جاري قراءة بيانات التطبيق…</div>
+    <button id="go">إضافة الـ١١ عربية للتطبيق</button>
+    <div id="res"></div>
+    <a class="btn" id="open" href="./index.html">افتح التطبيق</a>
+    <div class="small" style="margin-top:10px">مفيش أي عربية قديمة هتتغير أو تتمسح. لو فتحت اللينك تاني، اللي اتسجل قبل كده مش هيتكرر.</div>
+  </div>
+</div>
+<script>
+var D='2026-11-30', SH='night';
+var R=[
+ {p:'8153 ج م س', t:48.34, c:'المصريين', g:'الخشنة', v:'OCEANMASTER', ty:'قطاع النقل', n:''},
+ {p:'8135 ط د ا', t:53.32, c:'المصريين', g:'الخشنة', v:'OCEANMASTER', ty:'قطاع النقل', n:''},
+ {p:'8823 ط د ق', t:50.54, c:'المصريين', g:'الخشنة', v:'OCEANMASTER', ty:'قطاع النقل', n:''},
+ {p:'3483 ج م س', t:58.9, c:'المصريين', g:'الخشنة', v:'CRIMSON TURACO', ty:'بدون', n:'كنس تراب'},
+ {p:'3496 و ا ر', t:44.36, c:'المصريين', g:'البونص', v:'OCEANMASTER', ty:'بدون', n:''},
+ {p:'7137 ج م ر', t:62.43, c:'المصريين', g:'الخشنة', v:'CRIMSON TURACO', ty:'بدون', n:''},
+ {p:'6177 ا ع ى', t:51.9, c:'العز', g:'البونص', v:'SSI INVICTUS', ty:'بدون', n:''},
+ {p:'6484 م د ا', t:57.5, c:'العز', g:'البونص', v:'SSI INVICTUS', ty:'بدون', n:''},
+ {p:'8524 د و ى', t:47.78, c:'العز', g:'البونص', v:'SSI INVICTUS', ty:'بدون', n:''},
+ {p:'9597 ق د ج', t:49.1, c:'العز', g:'الخشنة', v:'SSI INVICTUS', ty:'بدون', n:''},
+ {p:'6338 ب ن د', t:51.7, c:'العز', g:'البونص', v:'SSI INVICTUS', ty:'بدون', n:''}
+];
+var KEY='wt_rows_v3', LKEY='wt_rows_v2';
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]})}
+function fa(n){return Number(n).toLocaleString('en-US',{maximumFractionDigits:3})}
+function sig(date,plate,t){return date+'|'+String(plate).trim()+'|'+Number(t)}
+function readRows(){var raw=null;try{raw=localStorage.getItem(KEY)}catch(e){return null}if(raw===null)return [];try{var a=JSON.parse(raw);return Array.isArray(a)?a:[]}catch(e){return []}}
+function hasLegacy(){try{return localStorage.getItem(KEY)===null&&!!localStorage.getItem(LKEY)}catch(e){return false}}
+
+var tb=document.querySelector('#tbl tbody');
+R.forEach(function(x,i){
+  var tr=document.createElement('tr');
+  [i+1,x.p,fa(x.t),x.c,x.g,x.v,x.ty,x.n||'—'].forEach(function(v){var td=document.createElement('td');td.textContent=v;tr.appendChild(td)});
+  tb.appendChild(tr);
+});
+var tot=R.reduce(function(a,x){return a+Math.round(x.t*1000)},0)/1000;
+document.getElementById('tot').textContent='الإجمالي: '+fa(tot)+' طن · '+R.length+' عربية';
+
+var btn=document.getElementById('go'), res=document.getElementById('res'), st=document.getElementById('state');
+function refreshState(){
+  var rows=readRows();
+  if(rows===null){st.textContent='مش قادر أقرأ بيانات التطبيق على المتصفح ده.';btn.disabled=true;return}
+  var have={};rows.forEach(function(r){have[sig(r.date,r.plate,r.t)]=1});
+  var dup=R.filter(function(x){return have[sig(D,x.p,x.t)]}).length;
+  if(hasLegacy()){st.innerHTML='<b>افتح التطبيق الأول</b> واختار نقل الأوزان القديمة، وبعدين ارجع للّينك ده.';btn.disabled=true;return}
+  st.textContent='عربيات موجودة عندك حاليًا: '+rows.length+' · من القائمة دي مسجّلة قبل كده: '+dup+' · هتتضاف الآن: '+(R.length-dup);
+  if(dup===R.length){btn.disabled=true;btn.textContent='كل العربيات مسجّلة بالفعل'}
+}
+refreshState();
+
+btn.addEventListener('click',function(){
+  var rows=readRows();
+  if(rows===null){res.innerHTML='<div class="msg err">مش قادر أقرأ بيانات التطبيق.</div>';return}
+  var have={};rows.forEach(function(r){have[sig(r.date,r.plate,r.t)]=1});
+  var base=Date.now(), add=0, dup=0;
+  R.forEach(function(x,i){
+    var k=sig(D,x.p,x.t);
+    if(have[k]){dup++;return}
+    rows.push({id:base+i, date:D, shift:SH, plate:x.p, vtype:x.ty, customer:x.c, goods:x.g, t:x.t, note:x.n, vessel:x.v});
+    have[k]=1; add++;
+  });
+  try{localStorage.setItem(KEY,JSON.stringify(rows))}catch(e){res.innerHTML='<div class="msg err">التخزين اتملى أو مقفول. مفيش حاجة اتسجلت.</div>';return}
+  res.innerHTML='<div class="msg ok">تمت إضافة <b>'+add+'</b> عربية'+(dup?' · و'+dup+' كانت مسجّلة قبل كده ومسيبناهم زي ما هما':'')+'.<br>إجمالي عربيات الوردية عندك دلوقتي: '+rows.length+'.<br>اقفل الصفحة دي وافتح التطبيق من الزرار اللي تحت.</div>';
+  btn.disabled=true;btn.textContent='تم';
+  refreshState();
+});
+</script>
+</body>
+</html>
